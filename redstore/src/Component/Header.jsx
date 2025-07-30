@@ -1,20 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  AppBar, Toolbar, Box, Button, InputBase, IconButton, Badge, Drawer, List,
-  ListItem, ListItemButton, ListItemText, Menu, MenuItem, Dialog, DialogContent,
-  DialogActions, Typography, useMediaQuery
+  AppBar, Toolbar, Box, InputBase, IconButton, Badge, Drawer, List,
+  ListItem, ListItemButton, ListItemText, Menu, MenuItem,
+  Dialog, DialogContent, DialogActions, Typography, Button,
+  useMediaQuery
 } from '@mui/material';
 import { styled, alpha, useTheme } from '@mui/material/styles';
+import {
+  Menu as MenuIcon,
+  Search as SearchIcon,
+  ShoppingCart as ShoppingCartIcon,
+  AccountCircleOutlined as AccountCircleOutlinedIcon,
+  Close as CloseIcon,
+} from '@mui/icons-material';
 import { Link, useNavigate, createSearchParams } from 'react-router-dom';
-import MenuIcon from '@mui/icons-material/Menu';
-import SearchIcon from '@mui/icons-material/Search';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import Logo from '../assets/images/logo.png';
 import { useSelector } from 'react-redux';
 import { getUser, logoutUser } from '../utils/auth';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'; // ⬅️ Add this import at the top
 
-// ----------------------- Styled Search -------------------------
+
+// Styled Search
 const Search = styled('div')(({ theme }) => ({
   position: 'relative',
   borderRadius: theme.shape.borderRadius,
@@ -23,17 +29,12 @@ const Search = styled('div')(({ theme }) => ({
   width: '100%',
   maxWidth: 300,
 }));
-
 const SearchIconWrapper = styled('div')(({ theme }) => ({
   padding: theme.spacing(0, 2),
-  height: '100%',
-  position: 'absolute',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
+  height: '100%', position: 'absolute',
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
   pointerEvents: 'none',
 }));
-
 const StyledInputBase = styled(InputBase)(({ theme }) => ({
   color: '#555',
   width: '100%',
@@ -45,233 +46,322 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
   },
 }));
 
-// ----------------------- Main Component -------------------------
 export default function Header() {
   const [searchTerm, setSearchTerm] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [profileAnchorEl, setProfileAnchorEl] = useState(null);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const isProfileMenuOpen = Boolean(profileAnchorEl);
+  const searchRef = useRef(null);
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-
   const navigate = useNavigate();
   const cartItems = useSelector(state => state.cart.cartItems);
   const user = getUser();
 
-  const handleSearch = (e) => {
-    if (e.key === 'Enter' && searchTerm.trim() !== '') {
+  const handleSearchSubmit = () => {
+    if (searchTerm.trim()) {
       navigate({
         pathname: '/products',
         search: `?${createSearchParams({ search: searchTerm.trim() })}`,
       });
       setSearchTerm('');
+      setMobileSearchOpen(false);
     }
   };
 
-  const handleProfileMenuOpen = (event) => setProfileAnchorEl(event.currentTarget);
+  // Auto-close mobile search when tapping outside
+  useEffect(() => {
+    const handleClickOutside = e => {
+      if (mobileSearchOpen && searchRef.current && !searchRef.current.contains(e.target)) {
+        setMobileSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [mobileSearchOpen]);
+
+  const handleProfileMenuOpen = e => setProfileAnchorEl(e.currentTarget);
   const handleProfileMenuClose = () => setProfileAnchorEl(null);
-  const handleMyAccount = () => {
-    handleProfileMenuClose();
-    navigate('/myaccount');
-  };
-  const handleLogout = () => {
-    handleProfileMenuClose();
-    setLogoutDialogOpen(true);
-  };
+  const handleMyAccount = () => { handleProfileMenuClose(); navigate('/myaccount'); };
+  const handleLogout = () => { handleProfileMenuClose(); setLogoutDialogOpen(true); };
   const confirmLogout = () => {
-    logoutUser();
-    setLogoutDialogOpen(false);
-    navigate('/login');
-    window.location.reload();
+    logoutUser(); setLogoutDialogOpen(false);
+    navigate('/login'); window.location.reload();
   };
 
   return (
     <>
-      <AppBar
-        position="sticky"
-        sx={(theme) => ({
-          background: '#ffd6dd',
-          boxShadow: 'none',
-          px: { xs: 2, md: 10 },
-          py: 1,
-          [theme.breakpoints.up('md')]: {
-            background: 'radial-gradient(#ffd6d0,#ffd6d6)',
-          },
-        })}
-      >
-        <Toolbar
-          sx={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 1,
-          }}
-        >
-          {/* Left: Logo */}
-          <Link to="/">
-            <img src={Logo} alt="Logo" style={{ height: '40px', objectFit: 'contain' }} />
-          </Link>
-
-          {/* Desktop Navigation */}
-          {!isMobile && (
-            <Box sx={{ display: 'flex', gap: 2 }}>
-              {[
-                { label: 'Home', path: '/' },
-                { label: 'Products', path: '/products' },
-                { label: 'About Us', path: '/aboutus' },
-                { label: 'Contact Us', path: '/contactus' },
-              ].map(item => (
-                <Button
-                  key={item.label}
-                  component={Link}
-                  to={item.path}
-                  sx={{
-                    color: '#555',
-                    fontWeight: 'bold',
-                    fontSize: '13px',
-                    textTransform: 'none',
-                    '&:hover': { color: 'black' }
-                  }}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </Box>
-          )}
-
-          {/* Right: Search, Cart, Login/Profile */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {/* Search - Desktop */}
-            {!isMobile && (
-              <Search>
-                <SearchIconWrapper><SearchIcon sx={{ color: '#555' }} /></SearchIconWrapper>
-                <StyledInputBase
-                  placeholder="Search…"
-                  inputProps={{ 'aria-label': 'search' }}
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  onKeyDown={handleSearch}
-                />
-              </Search>
-            )}
-
-            {/* Cart */}
-            <IconButton onClick={() => navigate('/cart')}>
-              <Badge badgeContent={cartItems.length} color="error">
-                <ShoppingCartIcon sx={{ color: '#555' }} />
-              </Badge>
-            </IconButton>
-
-            {/* Profile Icon if logged in */}
-            {user ? (
-              <IconButton onClick={handleProfileMenuOpen}>
-                <AccountCircleOutlinedIcon sx={{ color: '#555' }} />
-              </IconButton>
-            ) : (
+      <AppBar position="sticky" sx={{
+        background: '#ffd6dd',
+        boxShadow: 'none',
+        px: { xs: 1, md: 10 },
+        py: 1,
+        [theme.breakpoints.up('md')]: { background: 'radial-gradient(#ffd6d0,#ffd6d6)' },
+      }}>
+        <Toolbar sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+        }}>
+          {isMobile
+            ? (
+              <Box sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+              }}>
+                <IconButton onClick={() => setDrawerOpen(true)}>
+                  <MenuIcon sx={{ color: '#555' }} />
+                </IconButton>
+                <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+                  <Link to="/" style={{ display: 'flex', alignItems: 'center' }}>
+                    <img src={Logo} alt="Logo"
+                      style={{ height: '30px', objectFit: 'contain' }} />
+                  </Link>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  {!mobileSearchOpen && (
+                    <IconButton onClick={() => setMobileSearchOpen(true)}>
+                      <SearchIcon sx={{ color: '#555' }} />
+                    </IconButton>
+                  )}
+                  <IconButton onClick={() => navigate('/cart')}>
+                    <Badge badgeContent={cartItems.length} color="error">
+                      <ShoppingCartIcon sx={{ color: '#555' }} />
+                    </Badge>
+                  </IconButton>
+                </Box>
+              </Box>
+            )
+            : (
               <>
-                {/* Mobile: Show Login Button only */}
-                {isMobile && (
-                  <Button
-                    onClick={() => navigate('/login')}
-                    size="small"
-                    sx={{
-                      fontSize: '13px',
-                      textTransform: 'none',
-                      color: '#555',
-                      fontWeight: 500,
-                      ml: 1,
-                      border: '1px solid #ccc',
-                      borderRadius: '20px',
-                      px: 2,
-                      height: '30px',
-                      '&:hover': {
-                        backgroundColor: '#fff2f0',
-                        borderColor: '#ff9999'
+                <Link to="/">
+                  <img src={Logo} alt="Logo"
+                    style={{ height: '40px', objectFit: 'contain' }} />
+                </Link>
+                <Box sx={{ display: 'flex', gap: 2 }}>
+                  {['Home', 'Products', 'About Us', 'Contact Us'].map(label => (
+                    <Button
+                      key={label}
+                      component={Link}
+                      to={
+                        label === 'Home'
+                          ? '/'
+                          : `/${label.toLowerCase().replace(/ /g, '')}`
                       }
-                    }}
-                  >
-                    Login
-                  </Button>
-                )}
+                      sx={{
+                        color: '#555',
+                        fontWeight: 'bold',
+                        fontSize: '13px',
+                        textTransform: 'none',
+                        '&:hover': { color: 'black' }
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </Box>
 
-                {/* Desktop: Show both Login and Register */}
-                {!isMobile && (
-                  <>
-                    <Button
-                      onClick={() => navigate('/login')}
-                      sx={{ fontSize: '13px', textTransform: 'none', color: '#555' }}
-                    >
-                      Login
-                    </Button>
-                    <Button
-                      onClick={() => navigate('/register')}
-                      sx={{ fontSize: '13px', textTransform: 'none', color: '#555' }}
-                    >
-                      Register
-                    </Button>
-                  </>
-                )}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Search>
+                    <SearchIconWrapper>
+                      <SearchIcon sx={{ color: '#555' }} />
+                    </SearchIconWrapper>
+                    <StyledInputBase
+                      placeholder="Search…"
+                      value={searchTerm}
+                      onChange={e => setSearchTerm(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleSearchSubmit()}
+                    />
+                  </Search>
+                  <IconButton onClick={() => navigate('/cart')}>
+                    <Badge badgeContent={cartItems.length} color="error">
+                      <ShoppingCartIcon sx={{ color: '#555' }} />
+                    </Badge>
+                  </IconButton>
+                  {user
+                    ? <IconButton onClick={handleProfileMenuOpen}>
+                      <AccountCircleOutlinedIcon sx={{ color: '#555' }} />
+                    </IconButton>
+                    : <>
+                      <Button onClick={() => navigate('/login')}
+                        sx={{ fontSize: '13px', textTransform: 'none', color: '#555' }}>Login</Button>
+                      <Button onClick={() => navigate('/register')}
+                        sx={{ fontSize: '13px', textTransform: 'none', color: '#555' }}>Register</Button>
+                    </>
+                  }
+                </Box>
               </>
             )}
-
-            {/* Drawer Toggle (Mobile only) */}
-            {isMobile && (
-              <IconButton onClick={() => setDrawerOpen(true)}>
-                <MenuIcon sx={{ color: '#555' }} />
-              </IconButton>
-            )}
-          </Box>
         </Toolbar>
+        {isMobile && mobileSearchOpen && (
+  <Box sx={{
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    width: '100vw',
+    height: '100vh',
+    zIndex: 1200,
+    bgcolor: 'rgba(255, 255, 255, 0.25)', // slight light overlay
+    backdropFilter: 'blur(8px)', // main blur effect for homepage
+    WebkitBackdropFilter: 'blur(8px)',
+    display: 'flex',
+    flexDirection: 'column',
+    animation: 'fadeIn 0.25s ease-in-out',
+    '@keyframes fadeIn': {
+      from: { opacity: 0 },
+      to: { opacity: 1 },
+    },
+  }}>
+    <Box sx={{
+      bgcolor: 'radial-gradient(#fff, #ffd6d6)',
+      px: 2,
+      py: 1.5,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 1.5,
+      boxShadow: '0 4px 10px rgba(0,0,0,0.1)',
+    }}>
+      <IconButton
+        onClick={() => setMobileSearchOpen(false)}
+        sx={{
+          backgroundColor: 'rgba(255, 214, 214, 0.7)',
+        backdropFilter: 'blur(4px)',
+          borderRadius: 2,
+          p: 1,
+          boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.1)'
+        }}
+      >
+        <ArrowBackIcon sx={{ color: '#555' }} />
+      </IconButton>
 
-        {/* Mobile Search Bar */}
-        {isMobile && (
-          <Box sx={{ justifyContent: 'center', display: 'flex', py: 1 }}>
-            <Search
+      <Box sx={{
+        flex: 1,
+        backgroundColor: 'rgba(255, 214, 214, 0.7)',
+        backdropFilter: 'blur(4px)',
+        borderRadius: 2,
+        display: 'flex',
+        alignItems: 'center',
+        px: 1.5,
+        py: 0.8,
+        boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.1)'
+      }}>
+        {/* <SearchIcon sx={{
+          color: '#555',
+          backgroundColor: '#ffebeb',
+          borderRadius: '50%',
+          padding: '6px',
+          fontSize: '20px',
+          '&:hover': {
+            backgroundColor: '#ffb3b3',
+          }
+        }} /> */}
+        <InputBase
+          autoFocus
+          fullWidth
+          placeholder='Try searching “T-shirts”'
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleSearchSubmit()}
+          sx={{
+            fontSize: '14px',
+            color: '#333',
+            ml: 1
+          }}
+        />
+      </Box>
+    </Box>
+
+    {/* Live Filtered Suggestions */}
+    {searchTerm.trim() && (
+      <Box sx={{
+        flex: 1,
+        px: 2,
+        py: 1,
+        overflowY: 'auto',
+        backgroundColor: 'rgba(255, 214, 214, 0.25)',
+        backdropFilter: 'blur(4px)',
+        WebkitBackdropFilter: 'blur(4px)',
+        borderTop: '1px solid #f7cfcf',
+      }}>
+        {['Nike Shoes', 'Nike T-Shirts', 'Nike Shorts', 'Nike Caps']
+          .filter(item => item.toLowerCase().includes(searchTerm.toLowerCase()))
+          .map((product, idx) => (
+            <Box
+              key={idx}
+              onClick={() => {
+                navigate({
+                  pathname: '/products',
+                  search: `?search=${product}`,
+                });
+                setMobileSearchOpen(false);
+                setSearchTerm('');
+              }}
               sx={{
-                background: 'linear-gradient(to right, #ffe3e6, #ffe3e3)',
-                boxShadow: '0 0 8px rgba(255, 168, 168, 0.2)',
-                borderRadius: '30px',
-                maxWidth: 500,
-                width: '100%',
+                px: 2,
+                py: 1,
+                borderBottom: '1px solid #f5caca',
+                cursor: 'pointer',
+                '&:hover': { bgcolor: '#ffe3e3' }
               }}
             >
-              <SearchIconWrapper><SearchIcon sx={{ color: '#555' }} /></SearchIconWrapper>
+              <Typography fontSize={14} color="#333">
+                {product}
+              </Typography>
+            </Box>
+          ))}
+      </Box>
+    )}
+  </Box>
+)}
+
+
+
+        {/* {isMobile && mobileSearchOpen && (
+          <Box ref={searchRef} sx={{
+            position: 'fixed', top: 0, left: 0, zIndex: 1200,
+            width: '100vw', height: '100vh', bgcolor: '#fff',
+            p: 2, display: 'flex', flexDirection: 'column', gap: 2
+          }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Box></Box>
+              <IconButton onClick={() => setMobileSearchOpen(false)}>
+                <CloseIcon />
+              </IconButton>
+            </Box>
+            <Search sx={{ width: '100%' }}>
+              <SearchIconWrapper>
+                <SearchIcon sx={{ color: '#555' }} />
+              </SearchIconWrapper>
               <StyledInputBase
-                placeholder="Search…"
-                inputProps={{ 'aria-label': 'search' }}
+                autoFocus placeholder="Search…"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                onKeyDown={handleSearch}
+                onKeyDown={e => e.key === 'Enter' && handleSearchSubmit()}
               />
             </Search>
-          </Box>
-        )}
+          </Box> */}
+        {/* )} */}
       </AppBar>
 
-      {/* Drawer */}
-      <Drawer
-        anchor="right"
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        PaperProps={{ sx: { background: 'radial-gradient(#fff,#ffd6d6)', width: 250 } }}
-      >
+      <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)}
+        PaperProps={{ sx: { background: 'radial-gradient(#fff,#ffd6d6)', width: 250 } }}>
         <Box sx={{ pt: 2 }}>
-          <Box sx={{ height: '70px', display: 'flex', alignItems: 'center', pl: 6, mb: 2 }}>
-            <img src={Logo} alt="Logo" height="40px" />
+          <Box sx={{ height: '70px', display: 'flex', alignItems: 'center', pl: 4, mb: 2 }}>
+            <img src={Logo} alt="Logo" height="35px" />
           </Box>
           <List>
-            {[
-              { label: 'Home', path: '/' },
-              { label: 'Products', path: '/products' },
-              { label: 'About Us', path: '/aboutus' },
-              { label: 'Contact Us', path: '/contactus' },
-            ].map(item => (
-              <ListItem key={item.label} disablePadding>
-                <ListItemButton component={Link} to={item.path} onClick={() => setDrawerOpen(false)}>
-                  <ListItemText primary={item.label} />
+            {['Home', 'Products', 'About Us', 'Contact Us'].map(label => (
+              <ListItem key={label} disablePadding>
+                <ListItemButton component={Link}
+                  to={`/${label.toLowerCase().replace(/ /g, '')}`}
+                  onClick={() => setDrawerOpen(false)}>
+                  <ListItemText primary={label} />
                 </ListItemButton>
               </ListItem>
             ))}
@@ -279,72 +369,44 @@ export default function Header() {
         </Box>
       </Drawer>
 
-      {/* Profile Menu */}
-      <Menu
-        anchorEl={profileAnchorEl}
-        open={isProfileMenuOpen}
-        onClose={handleProfileMenuClose}
+      <Menu anchorEl={profileAnchorEl} open={isProfileMenuOpen} onClose={handleProfileMenuClose}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
         transformOrigin={{ vertical: 'top', horizontal: 'center' }}
-        keepMounted
         PaperProps={{
           sx: {
-            mt: 1,
-            minWidth: 100,
-            bgcolor: '#fff4f0',
-            borderRadius: 2,
-            boxShadow: '0px 4px 12px rgba(0,0,0,0.1)',
+            mt: 1, minWidth: 100, bgcolor: '#fff4f0',
+            borderRadius: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
             '& .MuiMenuItem-root': {
-              fontSize: '14px',
-              fontWeight: 500,
-              justifyContent: 'center',
-              color: '#333',
-              '&:hover': {
-                bgcolor: '#ffe2db',
-              },
+              fontSize: '14px', fontWeight: 500,
+              justifyContent: 'center', color: '#333',
+              '&:hover': { bgcolor: '#ffe2db' }
             },
-          },
-        }}
-        disableScrollLock={true}
-      >
+          }
+        }} disableScrollLock>
         <MenuItem onClick={handleMyAccount}>My Account</MenuItem>
         <MenuItem onClick={handleLogout}>Logout</MenuItem>
       </Menu>
 
-      {/* Logout Dialog */}
-      <Dialog
-        open={logoutDialogOpen}
-        onClose={() => setLogoutDialogOpen(false)}
-        maxWidth="xs"
-        fullWidth
-        PaperProps={{ sx: { borderRadius: 3 } }}
-      >
+      <Dialog open={logoutDialogOpen} onClose={() => setLogoutDialogOpen(false)} maxWidth="xs" fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}>
         <Box sx={{ bgcolor: '#ffeaea', px: 2, py: 1.5 }}>
           <Box display="flex" alignItems="center" gap={1}>
-            <img src="https://cdn-icons-png.flaticon.com/512/1828/1828665.png" alt="Warning" width={24} height={24} />
-            <Typography variant="h6" fontWeight="bold" color="#b71c1c">
-              Confirm Logout
-            </Typography>
+            <img src="https://cdn-icons-png.flaticon.com/512/1828/1828665.png"
+              alt="Warning"
+              width={24} height={24} />
+            <Typography variant="h6" fontWeight="bold" color="#b71c1c">Confirm Logout</Typography>
           </Box>
         </Box>
         <DialogContent>
-          <Typography fontSize={15} fontWeight={500}>
-            Are you sure you want to logout?
-          </Typography>
+          <Typography fontSize={15} fontWeight={500}>Are you sure you want to logout?</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button
-            onClick={() => setLogoutDialogOpen(false)}
-            variant="outlined"
-            sx={{ textTransform: 'none', color: '#555', borderColor: '#ccc' }}
-          >
+          <Button onClick={() => setLogoutDialogOpen(false)}
+            variant="outlined" sx={{ textTransform: 'none', color: '#555', borderColor: '#ccc' }}>
             Cancel
           </Button>
-          <Button
-            onClick={confirmLogout}
-            variant="contained"
-            sx={{ textTransform: 'none', backgroundColor: '#ff523b', '&:hover': { backgroundColor: '#e53935' } }}
-          >
+          <Button onClick={confirmLogout}
+            variant="contained" sx={{ textTransform: 'none', backgroundColor: '#ff523b', '&:hover': { backgroundColor: '#e53935' } }}>
             Logout
           </Button>
         </DialogActions>

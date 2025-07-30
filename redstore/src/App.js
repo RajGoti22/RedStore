@@ -21,7 +21,7 @@ import Login from './authentication/Login';
 import AuthCard from './authentication/AuthCard';
 import ProtectedRoute from './components/ProtectedRoute';
 import PaymentCheckout from './OrderBilling/PaymentCheckout';
-
+import MobileBottomNav from './Component/MobileBottomNav';
 function App() {
 
   return (
@@ -57,8 +57,10 @@ function App() {
         </Route>
 
       </Routes>
+      <MobileBottomNav />
       <Footer/>
     </Router>
+    
   );
 }
 export default App;
